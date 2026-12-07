@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-07
+
+### Added
+
+- Sign the add-in assembly with a development code signing certificate when a project enables `SignAddinAssembly`, so Revit loads a Debug build without asking for permission at every start. Release configurations stay unsigned, a machine without the certificate builds with a warning, and the `InstallCodeSigningCertificate` and `RemoveCodeSigningCertificate` targets create and remove the certificate in the current user's stores.
+
 ## [1.1.0] - 2026-10-07
 
 ### Added
