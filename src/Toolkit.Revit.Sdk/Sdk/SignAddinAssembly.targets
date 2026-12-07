@@ -1,0 +1,56 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+	<!--
+		A project that sets SignAddinAssembly=true signs its output assembly with a development code
+		signing certificate, so Revit stops asking for permission to load the add-in on every start.
+		Only Debug configurations sign: Release configurations stay unsigned, so a distributed assembly
+		never carries a signature from a development certificate. The target runs after
+		RepackAddinFiles, so the signature covers the merged assembly instead of an input that ILRepack
+		replaces. A missing certificate leaves the assembly unsigned and warns, so CI and a fresh
+		machine need no certificate. A signed assembly whose certificate chain is not trusted yet warns
+		about the missing trust step instead of staying silent.
+
+		The certificate is installed once per machine with InstallCodeSigningCertificate and removed
+		with RemoveCodeSigningCertificate. The scripts live in the package under CodeSigning\.
+	-->
+	<PropertyGroup>
+		<SignAddinAssembly Condition="'$(SignAddinAssembly)' == ''">false</SignAddinAssembly>
+		<CodeSigningCertificateSubject Condition="'$(CodeSigningCertificateSubject)' == ''">CN=Revit Add-in Development</CodeSigningCertificateSubject>
+		<CodeSigningPowerShell Condition="'$(CodeSigningPowerShell)' == ''">powershell</CodeSigningPowerShell>
+		<CodeSigningDirectory>$(MSBuildThisFileDirectory)CodeSigning\</CodeSigningDirectory>
+		<CodeSigningSignatureScript>$(CodeSigningDirectory)Set-AddinAssemblySignature.ps1</CodeSigningSignatureScript>
+		<CodeSigningInstallScript>$(CodeSigningDirectory)Install-CodeSigningCertificate.ps1</CodeSigningInstallScript>
+		<CodeSigningRemoveScript>$(CodeSigningDirectory)Remove-CodeSigningCertificate.ps1</CodeSigningRemoveScript>
+	</PropertyGroup>
+
+	<Target Name="SignAddinAssembly"
+	        AfterTargets="RepackAddinFiles"
+	        Condition="'$(SignAddinAssembly)' == 'true' and '$(IsDebug)' == 'true'">
+		<PropertyGroup>
+			<!--
+				An explicitly requested thumbprint names one certificate, so it travels to the script
+				only when it is set; the script then fails instead of falling back to the subject.
+			-->
+			<_SignAddinAssemblyThumbprintArgument Condition="'$(CodeSigningCertificateThumbprint)' != ''"> -Thumbprint &quot;$(CodeSigningCertificateThumbprint)&quot;</_SignAddinAssemblyThumbprintArgument>
+		</PropertyGroup>
+		<Exec Command="&quot;$(CodeSigningPowerShell)&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CodeSigningSignatureScript)&quot; -Path &quot;$(TargetPath)&quot; -Subject &quot;$(CodeSigningCertificateSubject)&quot;$(_SignAddinAssemblyThumbprintArgument)"
+		      IgnoreExitCode="true"
+		      StandardOutputImportance="high"
+		      StandardErrorImportance="high">
+			<Output TaskParameter="ExitCode" PropertyName="_SignAddinAssemblyExitCode"/>
+		</Exec>
+		<Warning Condition="'$(_SignAddinAssemblyExitCode)' == '2'"
+		         Text="No code signing certificate '$(CodeSigningCertificateSubject)' is installed for the current user, so $(TargetPath) stays unsigned and Revit asks for permission to load the add-in at every start. Run 'dotnet msbuild -t:InstallCodeSigningCertificate' once on this machine, or remove SignAddinAssembly from the project."/>
+		<Warning Condition="'$(_SignAddinAssemblyExitCode)' == '3'"
+		         Text="$(TargetPath) is signed with the certificate '$(CodeSigningCertificateSubject)', but Windows does not trust its chain, so Revit still asks for permission to load the add-in. Run 'dotnet msbuild -t:InstallCodeSigningCertificate' once on this machine to trust the certificate."/>
+		<Error Condition="'$(_SignAddinAssemblyExitCode)' != '0' and '$(_SignAddinAssemblyExitCode)' != '2' and '$(_SignAddinAssemblyExitCode)' != '3'"
+		       Text="Signing $(TargetPath) failed with exit code $(_SignAddinAssemblyExitCode). Read the build log above: a missing certificate is installed with 'dotnet msbuild -t:InstallCodeSigningCertificate', and Revit releases the assembly after it closes."/>
+	</Target>
+
+	<Target Name="InstallCodeSigningCertificate">
+		<Exec Command="&quot;$(CodeSigningPowerShell)&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;$(CodeSigningInstallScript)&quot; -Subject &quot;$(CodeSigningCertificateSubject)&quot;"/>
+	</Target>
+
+	<Target Name="RemoveCodeSigningCertificate">
+		<Exec Command="&quot;$(CodeSigningPowerShell)&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;$(CodeSigningRemoveScript)&quot; -Subject &quot;$(CodeSigningCertificateSubject)&quot;"/>
+	</Target>
+</Project>

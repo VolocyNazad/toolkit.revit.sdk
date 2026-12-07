@@ -83,6 +83,26 @@ belong to the [repository guide](../repository.md).
 - A new analyzer package follows the central package rule above and is reviewed like production code:
   a diagnostic that fires on the existing code is fixed or explicitly disabled in the same change.
 
+## Code signing
+
+- `Sdk/SignAddinAssembly.targets` owns signing. Its public surface is the `SignAddinAssembly` property
+  and target, the `InstallCodeSigningCertificate` and `RemoveCodeSigningCertificate` targets, and the
+  `CodeSigningCertificateSubject`, `CodeSigningCertificateThumbprint` and `CodeSigningPowerShell`
+  properties. Rename or remove one with the same care as any other public API.
+- Signing is off by default. A project opts in with `SignAddinAssembly=true`, and the target signs
+  only Debug configurations (`IsDebug`). Release configurations stay unsigned, so a distributed
+  assembly never carries the development signature; do not add a second condition in a consumer
+  project, because the SDK owns the Debug rule.
+- Keep the scripts in `src/Toolkit.Revit.Sdk/Sdk/CodeSigning/`. They ship in the package; never copy
+  them into a consumer repository. The target runs them with Windows PowerShell and
+  `Set-AuthenticodeSignature`, because .NET has no Authenticode signer and SignTool would require the
+  Windows SDK. Do not add a package dependency for signing.
+- A missing certificate for the requested subject is a warning and the build continues unsigned: CI and
+  a fresh machine have no certificate entry. A thumbprint the store does not hold fails the build,
+  because an explicit thumbprint names one certificate.
+- A certificate never enters the repository or the package. Each machine creates its own in the current
+  user's certificate stores.
+
 ## Public API documentation
 
 `GenerateDocumentationFile` is enabled repository-wide. The strict audit promoted `CS1591` to an

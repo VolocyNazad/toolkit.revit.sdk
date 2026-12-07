@@ -14,7 +14,9 @@ configuration name, defines version conditional-compilation constants
 (`VERSION_2025`, `IS2025`, `BEFORE2026`, `AFTER2024`, ..., up to `AFTER2027`),
 validates that the target Revit version is within 2021-2027, excludes
 `RevitAPI.dll`/`RevitAPIUI.dll` from output, generates the `.addin`
-manifest, and can merge dependencies via ILRepack. It's what
+manifest, can merge dependencies via ILRepack, and can sign the
+add-in assembly with a development code signing certificate so Revit
+stops asking for permission to load it. It's what
 `impact.revitaddinapi/revit` and every `toolkit.revit.*` repo build
 against (`<Project Sdk="VolocyNazad.Revit.Sdk/...">`).
 
@@ -25,6 +27,8 @@ against (`<Project Sdk="VolocyNazad.Revit.Sdk/...">`).
 ├── Directory.Packages.props           central package versions
 ├── src/
 │   └── Toolkit.Revit.Sdk/            the SDK itself (MSBuild tasks/targets)
+│       └── Sdk/
+│           └── CodeSigning/          install, signing and removal scripts for the development certificate
 └── tests/
     ├── Directory.Packages.props       test-only package versions
     └── Toolkit.Revit.Sdk.Tests/      xunit tests for the task logic (e.g. GenerateAddinManifest)
@@ -66,6 +70,31 @@ The root `global.json` selects stable .NET SDK 10.0 (minimum `10.0.103`, `rollFo
 ## Solution items
 
 The root solution exposes repository-level documents and configuration under `solutionItems`, GitHub files and maintenance scripts in matching subfolders, and documentation under `docs/`. The list is explicit, not a filesystem glob; keep links up to date when files change. See the [solution items policy](policies/repository-maintenance.md#solution-items).
+
+## Code signing in local builds
+
+Revit asks for permission to load an unsigned add-in on every start. The SDK signs the add-in assembly
+with a development code signing certificate when the project sets `SignAddinAssembly=true`, and Revit
+trusts the publisher instead of the file, so it stops asking after a rebuild.
+
+1. `InstallCodeSigningCertificate` creates a self-signed certificate with the subject
+   `CN=Revit Add-in Development` in the current user's personal store and trusts it in the `Root` and
+   `TrustedPublisher` stores. The private key stays in the current user's certificate store, cannot be
+   exported, and never becomes a repository or package file. Each machine creates its own certificate.
+2. The `SignAddinAssembly` target runs `Sdk/CodeSigning/Set-AddinAssemblySignature.ps1` after
+   `RepackAddinFiles`, so the signature covers the merged assembly. Every rebuild signs again. The
+   target signs Debug configurations only; a `Release_*` build stays unsigned even with the flag.
+3. Without a certificate with the subject the target writes a warning and the build continues unsigned,
+   so a fresh clone and CI need no setup. When the certificate exists but Windows does not trust its
+   chain, the assembly is signed and the target writes a warning about the missing trust step. A
+   thumbprint named by `CodeSigningCertificateThumbprint` must exist, otherwise the build fails.
+4. `RemoveCodeSigningCertificate` removes the certificate from the stores, and the next build leaves the
+   add-in unsigned.
+
+The scripts live in `src/Toolkit.Revit.Sdk/Sdk/CodeSigning/` and ship inside the package under
+`Sdk/CodeSigning/`. The shared subject and store lists are in `CodeSigningCertificate.psm1`, so one edit
+reaches install, signing and removal together. The properties and targets are public API; the reference
+is in [README.md](../README.md#code-signing-for-local-builds).
 
 ## Repository validation
 

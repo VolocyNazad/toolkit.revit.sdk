@@ -90,6 +90,11 @@ internal sealed class InMemoryLogger : ILogger
     /// </summary>
     public List<string> Errors { get; } = [];
 
+    /// <summary>
+    /// Returns the text of all warnings logged during the build.
+    /// </summary>
+    public List<string> Warnings { get; } = [];
+
     /// <inheritdoc/>
     public LoggerVerbosity Verbosity { get; set; } = LoggerVerbosity.Normal;
 
@@ -97,8 +102,11 @@ internal sealed class InMemoryLogger : ILogger
     public string? Parameters { get; set; }
 
     /// <inheritdoc/>
-    public void Initialize(IEventSource eventSource) =>
+    public void Initialize(IEventSource eventSource)
+    {
         eventSource.ErrorRaised += (_, e) => Errors.Add(e.Message ?? string.Empty);
+        eventSource.WarningRaised += (_, e) => Warnings.Add(e.Message ?? string.Empty);
+    }
 
     /// <inheritdoc/>
     public void Shutdown()
