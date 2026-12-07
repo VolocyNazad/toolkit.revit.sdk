@@ -1,0 +1,1 @@
+Sign and install the development certificate through compiled MSBuild tasks built on CryptoAPI instead of PowerShell scripts, so the build also works where the execution policy or AppLocker forbids PowerShell. **Breaking:** the `CodeSigningPowerShell` property is removed.

@@ -74,7 +74,7 @@ public sealed class SignAddinAssemblyTests
             var (success, errors, _) = RunSignTarget(targetPath, enabled: true, thumbprint: new string('0', 40));
 
             Assert.False(success);
-            Assert.Contains(errors, error => error.Contains("exit code 1", StringComparison.Ordinal));
+            Assert.Contains(errors, error => error.Contains("thumbprint", StringComparison.OrdinalIgnoreCase));
         }
         finally
         {
@@ -130,23 +130,38 @@ public sealed class SignAddinAssemblyTests
     }
 
     [Fact]
-    public void Module_DropsTheModulePathThatPowerShell7PassesToWindowsPowerShell()
+    public void InstallAndRemove_CreateAndRemoveTheCertificate()
     {
-        var modulePath = SdkPaths.File(Path.Combine("CodeSigning", "CodeSigningCertificate.psm1"));
+        var subject = UniqueSubject();
+        var xml = $"""
+            <Project>
+              <PropertyGroup>
+                <BuildTasksAssembly>{typeof(Toolkit.Revit.Sdk.SignAddinAssembly).Assembly.Location}</BuildTasksAssembly>
+                <CodeSigningCertificateSubject>{subject}</CodeSigningCertificateSubject>
+              </PropertyGroup>
+              <Import Project="{SdkPaths.File("SignAddinAssembly.targets")}" />
+            </Project>
+            """;
 
-        var output = RunPowerShell(
-            "$env:PSModulePath = 'C:\\Program Files\\PowerShell\\7\\Modules'; "
-            + $"Import-Module '{modulePath}' -Force; "
-            + "[bool]($env:PSModulePath -like ('*' + $PSHOME + '*')); "
-            + "[bool]($env:PSModulePath -like ('*PowerShell\\7\\Modules*')); "
-            + "try { (Get-PSDrive Cert).Name } catch { 'no-cert-drive' }; "
-            + "try { (Get-Command Set-AuthenticodeSignature).Name } catch { 'no-signing-cmd' }");
-        var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var install = RunTarget(xml, ["InstallCodeSigningCertificate"]);
+        try
+        {
+            Assert.True(install.Success, string.Join(Environment.NewLine, install.Errors));
+            Assert.Empty(install.Errors);
 
-        Assert.Equal("True", lines[0]);
-        Assert.Equal("False", lines[1]);
-        Assert.Equal("Cert", lines[2]);
-        Assert.Equal("Set-AuthenticodeSignature", lines[3]);
+            List<X509Certificate2> personal = FindCertificates(StoreName.My, subject);
+            Assert.Single(personal);
+            Assert.True(personal[0].HasPrivateKey);
+            Assert.Single(FindCertificates(StoreName.Root, subject));
+            Assert.Single(FindCertificates(StoreName.TrustedPublisher, subject));
+        }
+        finally
+        {
+            var remove = RunTarget(xml, ["RemoveCodeSigningCertificate"]);
+            Assert.True(remove.Success, string.Join(Environment.NewLine, remove.Errors));
+        }
+
+        Assert.Empty(FindCertificates(StoreName.My, subject));
     }
 
     private static (bool Success, List<string> Errors, List<string> Warnings) RunSignTarget(
@@ -161,6 +176,7 @@ public sealed class SignAddinAssemblyTests
               <PropertyGroup>
                 <Configuration>{configuration}</Configuration>
                 <TargetPath>{targetPath}</TargetPath>
+                <BuildTasksAssembly>{typeof(Toolkit.Revit.Sdk.SignAddinAssembly).Assembly.Location}</BuildTasksAssembly>
                 <SignAddinAssembly>{(enabled ? "true" : "false")}</SignAddinAssembly>
                 <CodeSigningCertificateSubject>{subject ?? DefaultSubject}</CodeSigningCertificateSubject>
                 <CodeSigningCertificateThumbprint>{thumbprint}</CodeSigningCertificateThumbprint>
@@ -170,12 +186,30 @@ public sealed class SignAddinAssemblyTests
             </Project>
             """;
 
-        var projectInstance = TestProjectFactory.CreateProjectInstance(xml);
+        return RunTarget(xml, ["SignAddinAssembly"]);
+    }
+
+    private static (bool Success, List<string> Errors, List<string> Warnings) RunTarget(
+        string projectXml,
+        string[] targets)
+    {
+        var projectInstance = TestProjectFactory.CreateProjectInstance(projectXml);
         var logger = new InMemoryLogger();
 
-        var success = projectInstance.Build(["SignAddinAssembly"], [logger]);
+        var success = projectInstance.Build(targets, [logger]);
 
         return (success, logger.Errors, logger.Warnings);
+    }
+
+    private static List<X509Certificate2> FindCertificates(StoreName storeName, string subject)
+    {
+        using var store = new X509Store(storeName, StoreLocation.CurrentUser);
+        store.Open(OpenFlags.ReadOnly);
+
+        return store.Certificates
+            .Cast<X509Certificate2>()
+            .Where(certificate => certificate.Subject == subject)
+            .ToList();
     }
 
     /// <summary>
@@ -211,36 +245,6 @@ public sealed class SignAddinAssemblyTests
         var targetPath = TempPath("signing");
         File.Copy(typeof(SignAddinAssemblyTests).Assembly.Location, targetPath);
         return targetPath;
-    }
-
-    private static string RunPowerShell(string command)
-    {
-        var startInfo = new ProcessStartInfo(
-            "powershell.exe",
-            $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"{command}\"")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("powershell.exe could not be started.");
-
-        var output = process.StandardOutput.ReadToEnd();
-        var error = process.StandardError.ReadToEnd();
-
-        if (!process.WaitForExit(120_000))
-        {
-            process.Kill(entireProcessTree: true);
-            throw new TimeoutException($"powershell.exe did not finish in time: {command}");
-        }
-
-        if (process.ExitCode != 0)
-            throw new InvalidOperationException($"powershell.exe failed with exit code {process.ExitCode}: {error}");
-
-        return output;
     }
 
     /// <summary>
