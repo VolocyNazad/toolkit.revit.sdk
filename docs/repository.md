@@ -26,9 +26,9 @@ against (`<Project Sdk="VolocyNazad.Revit.Sdk/...">`).
 .
 ├── Directory.Packages.props           central package versions
 ├── src/
-│   └── Toolkit.Revit.Sdk/            the SDK itself (MSBuild tasks/targets)
-│       └── Sdk/
-│           └── CodeSigning/          install, signing and removal scripts for the development certificate
+│   └── Toolkit.Revit.Sdk/            the SDK itself (MSBuild tasks and targets)
+│       ├── CodeSigning/              certificate creation, Authenticode signing and removal in C#
+│       └── Sdk/                      .props and .targets a consuming project imports
 └── tests/
     ├── Directory.Packages.props       test-only package versions
     └── Toolkit.Revit.Sdk.Tests/      xunit tests for the task logic (e.g. GenerateAddinManifest)
@@ -81,9 +81,11 @@ trusts the publisher instead of the file, so it stops asking after a rebuild.
    `CN=Revit Add-in Development` in the current user's personal store and trusts it in the `Root` and
    `TrustedPublisher` stores. The private key stays in the current user's certificate store, cannot be
    exported, and never becomes a repository or package file. Each machine creates its own certificate.
-2. The `SignAddinAssembly` target runs `Sdk/CodeSigning/Set-AddinAssemblySignature.ps1` after
-   `RepackAddinFiles`, so the signature covers the merged assembly. Every rebuild signs again. The
-   target signs Debug configurations only; a `Release_*` build stays unsigned even with the flag.
+2. The `SignAddinAssembly` target signs the assembly after `RepackAddinFiles`, so the signature covers
+   the merged assembly, and every rebuild signs again. The target signs Debug configurations only; a
+   `Release_*` build stays unsigned even with the flag. The task signs through `SignerSign` from
+   `mssign32.dll` and creates the certificate through `CertCreateSelfSignCertificate` from
+   `crypt32.dll`, so the build needs no PowerShell and no Windows SDK.
 3. Without a certificate with the subject the target writes a warning and the build continues unsigned,
    so a fresh clone and CI need no setup. When the certificate exists but Windows does not trust its
    chain, the assembly is signed and the target writes a warning about the missing trust step. A
