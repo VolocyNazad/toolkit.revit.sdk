@@ -132,6 +132,11 @@ public sealed class SignAddinAssemblyTests
     [Fact]
     public void InstallAndRemove_CreateAndRemoveTheCertificate()
     {
+        // Adding the certificate to the trusted root store asks the user to confirm the publisher. A
+        // hosted runner has no desktop to answer the question and blocks forever, so CI skips this test;
+        // the smoke run on a developer machine installs the certificate for real.
+        Assert.SkipWhen(IsContinuousIntegration(), "The root trust step needs a person to confirm the certificate.");
+
         var subject = UniqueSubject();
         var xml = $"""
             <Project>
@@ -196,14 +201,9 @@ public sealed class SignAddinAssemblyTests
         var projectInstance = TestProjectFactory.CreateProjectInstance(projectXml);
         var logger = new InMemoryLogger();
 
-        // A hosted runner can block a certificate store or native signing call on a prompt that nobody
-        // answers. The wait bounds the run, so CI fails in half a minute and names the test instead of
-        // spending the job timeout.
-        var build = Task.Run(() => projectInstance.Build(targets, [logger]));
-        if (!build.Wait(TimeSpan.FromSeconds(30)))
-            throw new TimeoutException($"Building '{string.Join(", ", targets)}' did not finish within 30 seconds.");
+        var success = projectInstance.Build(targets, [logger]);
 
-        return (build.Result, logger.Errors, logger.Warnings);
+        return (success, logger.Errors, logger.Warnings);
     }
 
     private static List<X509Certificate2> FindCertificates(StoreName storeName, string subject)
@@ -241,6 +241,13 @@ public sealed class SignAddinAssemblyTests
     /// that runs the tests.
     /// </summary>
     private static string UniqueSubject() => $"CN=Toolkit Revit Sdk Test {Guid.NewGuid():N}";
+
+    /// <summary>
+    /// Tells whether the tests run on a continuous integration agent, which has no desktop to confirm
+    /// the trusted root certificate.
+    /// </summary>
+    private static bool IsContinuousIntegration() =>
+        string.Equals(Environment.GetEnvironmentVariable("CI"), "true", StringComparison.OrdinalIgnoreCase);
 
     private static string TempPath(string name) =>
         Path.Combine(Path.GetTempPath(), $"toolkit-revit-sdk-{name}-{Guid.NewGuid():N}.dll");
