@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Sign and install the development certificate through compiled MSBuild tasks built on CryptoAPI instead of PowerShell scripts, so the build works without PowerShell and without the Windows SDK.
+
+### Removed
+
+- The `CodeSigningPowerShell` property is removed; the signing and certificate tasks no longer start PowerShell.
+
 ## [1.2.0] - 2026-12-07
 
 ### Added
