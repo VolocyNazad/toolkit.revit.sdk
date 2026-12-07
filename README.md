@@ -115,14 +115,13 @@ Revit asks for permission to load an unsigned add-in on every start. A signed ad
    </PropertyGroup>
    ```
 
-The target runs after `RepackAddinFiles`, so the signature covers the merged assembly, and every rebuild signs the assembly again. The SDK signs Debug configurations only: a `Release_*` build stays unsigned even when the property is `true`, so a released assembly never carries a signature from the development certificate.
+The target runs after `RepackAddinFiles`, so the signature covers the merged assembly, and every rebuild signs the assembly again. The SDK signs the assembly and creates the certificate in its task through Windows CryptoAPI, so the build needs no PowerShell and no Windows SDK, and an execution policy that blocks scripts does not stop it. The SDK signs Debug configurations only: a `Release_*` build stays unsigned even when the property is `true`, so a released assembly never carries a signature from the development certificate.
 
 | Property | Meaning |
 | --- | --- |
 | `SignAddinAssembly` | Signs the output assembly when `true`. Off by default. |
 | `CodeSigningCertificateSubject` | Subject used to find the certificate. Default `CN=Revit Add-in Development`. |
 | `CodeSigningCertificateThumbprint` | Signs with exactly this certificate. The build fails when the store does not hold it. |
-| `CodeSigningPowerShell` | PowerShell executable that runs the signing scripts. Default `powershell`. |
 
 When no certificate matches the subject, the build writes a warning and leaves the assembly unsigned, so CI and a fresh machine need no setup. When the certificate exists but Windows does not trust its chain, the build signs the assembly and writes a warning that names the trust step. To remove the certificate, run `dotnet msbuild -t:RemoveCodeSigningCertificate`; the next build leaves the add-in unsigned and Revit asks again.
 

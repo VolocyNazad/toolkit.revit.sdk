@@ -86,17 +86,18 @@ belong to the [repository guide](../repository.md).
 ## Code signing
 
 - `Sdk/SignAddinAssembly.targets` owns signing. Its public surface is the `SignAddinAssembly` property
-  and target, the `InstallCodeSigningCertificate` and `RemoveCodeSigningCertificate` targets, and the
-  `CodeSigningCertificateSubject`, `CodeSigningCertificateThumbprint` and `CodeSigningPowerShell`
-  properties. Rename or remove one with the same care as any other public API.
+  and target, the `InstallCodeSigningCertificate` and `RemoveCodeSigningCertificate` targets, the
+  `CodeSigningCertificateSubject` and `CodeSigningCertificateThumbprint` properties, and the matching
+  `SignAddinAssembly`, `InstallCodeSigningCertificate` and `RemoveCodeSigningCertificate` task types.
+  Rename or remove one with the same care as any other public API.
 - Signing is off by default. A project opts in with `SignAddinAssembly=true`, and the target signs
   only Debug configurations (`IsDebug`). Release configurations stay unsigned, so a distributed
   assembly never carries the development signature; do not add a second condition in a consumer
   project, because the SDK owns the Debug rule.
-- Keep the scripts in `src/Toolkit.Revit.Sdk/Sdk/CodeSigning/`. They ship in the package; never copy
-  them into a consumer repository. The target runs them with Windows PowerShell and
-  `Set-AuthenticodeSignature`, because .NET has no Authenticode signer and SignTool would require the
-  Windows SDK. Do not add a package dependency for signing.
+- Keep the certificate and signing code in `src/Toolkit.Revit.Sdk/CodeSigning/`. The tasks call
+  `SignerSign` from `mssign32.dll` and `CertCreateSelfSignCertificate` from `crypt32.dll`, so the build
+  needs neither PowerShell nor the Windows SDK, and a machine whose policy forbids PowerShell can still
+  sign. Do not reintroduce script files or add a package dependency for signing.
 - A missing certificate for the requested subject is a warning and the build continues unsigned: CI and
   a fresh machine have no certificate entry. A thumbprint the store does not hold fails the build,
   because an explicit thumbprint names one certificate.
