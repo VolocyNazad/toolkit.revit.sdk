@@ -196,9 +196,14 @@ public sealed class SignAddinAssemblyTests
         var projectInstance = TestProjectFactory.CreateProjectInstance(projectXml);
         var logger = new InMemoryLogger();
 
-        var success = projectInstance.Build(targets, [logger]);
+        // A hosted runner can block a certificate store or native signing call on a prompt that nobody
+        // answers. The wait bounds the run, so CI fails in half a minute and names the test instead of
+        // spending the job timeout.
+        var build = Task.Run(() => projectInstance.Build(targets, [logger]));
+        if (!build.Wait(TimeSpan.FromSeconds(30)))
+            throw new TimeoutException($"Building '{string.Join(", ", targets)}' did not finish within 30 seconds.");
 
-        return (success, logger.Errors, logger.Warnings);
+        return (build.Result, logger.Errors, logger.Warnings);
     }
 
     private static List<X509Certificate2> FindCertificates(StoreName storeName, string subject)
