@@ -1,0 +1,1 @@
+Sign the add-in assembly with a development code signing certificate when `SignAddinAssembly` is enabled in a Debug configuration, so Revit stops asking for permission to load the add-in at every start; the `InstallCodeSigningCertificate` and `RemoveCodeSigningCertificate` targets create the certificate on a machine and remove it.

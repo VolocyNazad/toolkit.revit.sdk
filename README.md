@@ -15,7 +15,8 @@ An MSBuild SDK for developing Autodesk Revit extensions. It streamlines plugin p
 - excluding `RevitAPI.dll` and `RevitAPIUI.dll` from the output directory;
 - launching the installed Revit during debugging;
 - generating an `.addin` manifest for external applications and commands;
-- optional dependency merging via ILRepack.
+- optional dependency merging via ILRepack;
+- optional code signing of the add-in assembly with a development certificate, so Revit stops asking for permission to load the add-in on every start.
 
 ## Usage
 
@@ -93,6 +94,37 @@ To merge libraries into the plugin assembly, add the ILRepack package and enable
   <PackageReference Include="ILRepack" Version="VERSION" PrivateAssets="all" />
 </ItemGroup>
 ```
+
+## Code signing for local builds
+
+Revit asks for permission to load an unsigned add-in on every start. A signed add-in whose certificate is trusted skips that prompt.
+
+1. Install the development certificate once per machine. Run this in the add-in project:
+
+   ```powershell
+   dotnet msbuild -t:InstallCodeSigningCertificate
+   ```
+
+   The target creates a self-signed code signing certificate with the subject `CN=Revit Add-in Development` in the current user's personal store and trusts it in the `Root` and `TrustedPublisher` stores. Windows may ask once to confirm adding the certificate to the trusted root store.
+
+2. Enable signing in the project:
+
+   ```xml
+   <PropertyGroup>
+     <SignAddinAssembly>true</SignAddinAssembly>
+   </PropertyGroup>
+   ```
+
+The target runs after `RepackAddinFiles`, so the signature covers the merged assembly, and every rebuild signs the assembly again. The SDK signs Debug configurations only: a `Release_*` build stays unsigned even when the property is `true`, so a released assembly never carries a signature from the development certificate.
+
+| Property | Meaning |
+| --- | --- |
+| `SignAddinAssembly` | Signs the output assembly when `true`. Off by default. |
+| `CodeSigningCertificateSubject` | Subject used to find the certificate. Default `CN=Revit Add-in Development`. |
+| `CodeSigningCertificateThumbprint` | Signs with exactly this certificate. The build fails when the store does not hold it. |
+| `CodeSigningPowerShell` | PowerShell executable that runs the signing scripts. Default `powershell`. |
+
+When no certificate matches the subject, the build writes a warning and leaves the assembly unsigned, so CI and a fresh machine need no setup. When the certificate exists but Windows does not trust its chain, the build signs the assembly and writes a warning that names the trust step. To remove the certificate, run `dotnet msbuild -t:RemoveCodeSigningCertificate`; the next build leaves the add-in unsigned and Revit asks again.
 
 ## Building the SDK
 

@@ -12,4 +12,5 @@
 	<Import Project="RemoveRevitAPICopyLocal.targets"/>
 	<Import Project="RepackAddinFiles.targets"/>
 	<Import Project="GenerateAddinManifest.targets"/>
+	<Import Project="SignAddinAssembly.targets"/>
 </Project>
