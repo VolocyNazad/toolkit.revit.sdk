@@ -34,15 +34,23 @@ if (-not $Subject) {
 }
 
 $thumbprints = @(foreach ($storeName in $DevelopmentCertificateStoreNames) {
-    Get-ChildItem "Cert:\CurrentUser\$storeName" |
-        Where-Object {
-            if ($Thumbprint) {
-                $_.Thumbprint -eq $Thumbprint
-            } else {
-                $_.Subject -eq $Subject
-            }
-        } |
-        Select-Object -ExpandProperty Thumbprint
+    $store = Open-DevelopmentCertificateStore `
+        -Name $storeName `
+        -Flags ([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadOnly)
+
+    try {
+        @($store.Certificates) |
+            Where-Object {
+                if ($Thumbprint) {
+                    $_.Thumbprint -eq $Thumbprint
+                } else {
+                    $_.Subject -eq $Subject
+                }
+            } |
+            Select-Object -ExpandProperty Thumbprint
+    } finally {
+        $store.Close()
+    }
 }) | Sort-Object -Unique
 
 if ($thumbprints.Count -eq 0) {
@@ -51,16 +59,16 @@ if ($thumbprints.Count -eq 0) {
 }
 
 foreach ($storeName in $DevelopmentCertificateStoreNames) {
-    $store = "Cert:\CurrentUser\$storeName"
+    $store = Open-DevelopmentCertificateStore `
+        -Name $storeName `
+        -Flags ([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
 
-    foreach ($thumbprint in $thumbprints) {
-        $path = "$store\$thumbprint"
-
-        if (-not (Test-Path -LiteralPath $path)) {
-            continue
+    try {
+        foreach ($certificate in @($store.Certificates | Where-Object { $thumbprints -contains $_.Thumbprint })) {
+            $store.Remove($certificate)
+            Write-Host "Removed $($certificate.Thumbprint) from the current user's $storeName store."
         }
-
-        Remove-Item -LiteralPath $path -Force
-        Write-Host "Removed $thumbprint from $store."
+    } finally {
+        $store.Close()
     }
 }

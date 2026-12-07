@@ -50,11 +50,9 @@ if (-not $certificate) {
 }
 
 foreach ($storeName in $DevelopmentTrustStoreNames) {
-    $store = [System.Security.Cryptography.X509Certificates.X509Store]::new(
-        $storeName,
-        [System.Security.Cryptography.X509Certificates.StoreLocation]::CurrentUser)
-
-    $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+    $store = Open-DevelopmentCertificateStore `
+        -Name $storeName `
+        -Flags ([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
 
     try {
         $found = $store.Certificates.Find(

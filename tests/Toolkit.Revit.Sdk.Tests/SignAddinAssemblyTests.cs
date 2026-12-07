@@ -1,4 +1,6 @@
-using System.Diagnostics;
+using System.Runtime.Versioning;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using Xunit;
 
 namespace Toolkit.Revit.Sdk.Tests;
@@ -8,10 +10,14 @@ namespace Toolkit.Revit.Sdk.Tests;
 /// with a development code signing certificate, so Revit stops asking for permission to load the
 /// add-in on every start. A Release configuration stays unsigned even when the flag is on.
 /// </summary>
+[SupportedOSPlatform("windows")]
 public sealed class SignAddinAssemblyTests
 {
     /// <summary>The subject the targets file assigns when the project sets none.</summary>
     private const string DefaultSubject = "CN=Revit Add-in Development";
+
+    /// <summary>The extended key usage that marks a certificate for code signing.</summary>
+    private const string CodeSigningUsageOid = "1.3.6.1.5.5.7.3.3";
 
     [Fact]
     public void Evaluate_SigningIsOffByDefault()
@@ -50,10 +56,7 @@ public sealed class SignAddinAssemblyTests
             Assert.True(success, string.Join(Environment.NewLine, errors));
             Assert.Empty(errors);
             Assert.Contains(warnings, warning => warning.Contains("InstallCodeSigningCertificate", StringComparison.Ordinal));
-
-            var status = RunPowerShell(
-                $"$signature = Get-AuthenticodeSignature -LiteralPath '{targetPath}'; $signature.Status");
-            Assert.Equal("NotSigned", status.Trim());
+            Assert.Null(ReadSignerThumbprint(targetPath));
         }
         finally
         {
@@ -93,10 +96,7 @@ public sealed class SignAddinAssemblyTests
             Assert.True(success, string.Join(Environment.NewLine, errors));
             Assert.Empty(errors);
             Assert.Empty(warnings);
-
-            var status = RunPowerShell(
-                $"$signature = Get-AuthenticodeSignature -LiteralPath '{targetPath}'; $signature.Status");
-            Assert.Equal("NotSigned", status.Trim());
+            Assert.Null(ReadSignerThumbprint(targetPath));
         }
         finally
         {
@@ -107,29 +107,24 @@ public sealed class SignAddinAssemblyTests
     [Fact]
     public void Build_CertificateInTheStore_SignsTheAssembly()
     {
-        var subject = UniqueSubject();
-        var thumbprint = CreateCertificate(subject);
+        using var certificate = TestCertificate.Create(UniqueSubject());
         var targetPath = CopyTestAssembly();
         try
         {
-            var (success, errors, warnings) =
-                RunSignTarget(targetPath, enabled: true, subject: subject, thumbprint: thumbprint);
+            var (success, errors, warnings) = RunSignTarget(
+                targetPath,
+                enabled: true,
+                subject: certificate.Subject,
+                thumbprint: certificate.Thumbprint);
 
             Assert.True(success, string.Join(Environment.NewLine, errors));
             Assert.Empty(errors);
             Assert.Contains(warnings, warning => warning.Contains("InstallCodeSigningCertificate", StringComparison.Ordinal));
-
-            var signature = RunPowerShell(
-                $"$signature = Get-AuthenticodeSignature -LiteralPath '{targetPath}'; "
-                + "$signature.Status; $signature.SignerCertificate.Thumbprint");
-            var lines = signature.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-            Assert.Equal(thumbprint.ToUpperInvariant(), lines[1].ToUpperInvariant());
+            Assert.Equal(certificate.Thumbprint, ReadSignerThumbprint(targetPath));
         }
         finally
         {
             File.Delete(targetPath);
-            RemoveCertificate(thumbprint);
         }
     }
 
@@ -163,6 +158,25 @@ public sealed class SignAddinAssemblyTests
     }
 
     /// <summary>
+    /// Returns the thumbprint of the certificate that signed the file, or <c>null</c> when the file
+    /// carries no Authenticode signature.
+    /// </summary>
+    private static string? ReadSignerThumbprint(string path)
+    {
+        try
+        {
+#pragma warning disable SYSLIB0057 // X509CertificateLoader cannot read the signer of an Authenticode signature.
+            using var certificate = X509Certificate.CreateFromSignedFile(path);
+#pragma warning restore SYSLIB0057
+            return certificate.GetCertHashString();
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Creates a subject nobody else uses, so the search cannot find a certificate on the machine
     /// that runs the tests.
     /// </summary>
@@ -179,50 +193,72 @@ public sealed class SignAddinAssemblyTests
     }
 
     /// <summary>
-    /// Creates a code signing certificate with a private key in the current user's personal store and
-    /// returns its thumbprint. The test removes the certificate in a <c>finally</c> block.
+    /// A code signing certificate with a private key in the current user's personal store. The test
+    /// removes the certificate and its key when it disposes the instance.
     /// </summary>
-    private static string CreateCertificate(string subject)
+    private sealed class TestCertificate : IDisposable
     {
-        var output = RunPowerShell(
-            $"New-SelfSignedCertificate -Type CodeSigningCert -Subject '{subject}' "
-            + "-KeyUsage DigitalSignature -KeyExportPolicy NonExportable "
-            + "-NotAfter (Get-Date).AddDays(1) -CertStoreLocation Cert:\\CurrentUser\\My "
-            + "| Select-Object -ExpandProperty Thumbprint");
+        private readonly string _keyName;
 
-        return output.Trim();
-    }
-
-    private static void RemoveCertificate(string thumbprint) =>
-        RunPowerShell($"Remove-Item -LiteralPath 'Cert:\\CurrentUser\\My\\{thumbprint}' -Force");
-
-    private static string RunPowerShell(string command)
-    {
-        var startInfo = new ProcessStartInfo(
-            "powershell.exe",
-            $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"{command}\"")
+        private TestCertificate(string subject, string keyName, X509Certificate2 certificate)
         {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("powershell.exe could not be started.");
-
-        var output = process.StandardOutput.ReadToEnd();
-        var error = process.StandardError.ReadToEnd();
-
-        if (!process.WaitForExit(120_000))
-        {
-            process.Kill(entireProcessTree: true);
-            throw new TimeoutException($"powershell.exe did not finish in time: {command}");
+            Subject = subject;
+            _keyName = keyName;
+            Certificate = certificate;
         }
 
-        if (process.ExitCode != 0)
-            throw new InvalidOperationException($"powershell.exe failed with exit code {process.ExitCode}: {error}");
+        public string Subject { get; }
 
-        return output;
+        public string Thumbprint => Certificate.Thumbprint;
+
+        private X509Certificate2 Certificate { get; }
+
+        public static TestCertificate Create(string subject)
+        {
+            var keyName = $"toolkit-revit-sdk-test-{Guid.NewGuid():N}";
+
+            using var key = CngKey.Create(
+                CngAlgorithm.Rsa,
+                keyName,
+                new CngKeyCreationParameters
+                {
+                    Provider = CngProvider.MicrosoftSoftwareKeyStorageProvider,
+                    KeyUsage = CngKeyUsages.Signing,
+                    ExportPolicy = CngExportPolicies.None,
+                });
+
+            using var rsa = new RSACng(key);
+            var request = new CertificateRequest(subject, rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, critical: false));
+            request.CertificateExtensions.Add(
+                new X509EnhancedKeyUsageExtension(new OidCollection { new(CodeSigningUsageOid) }, critical: false));
+
+            using var created = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+
+            using var store = OpenStore(OpenFlags.ReadWrite);
+            store.Add(created);
+            var stored = store.Certificates.Find(X509FindType.FindByThumbprint, created.Thumbprint, false)[0];
+
+            return new TestCertificate(subject, keyName, stored);
+        }
+
+        public void Dispose()
+        {
+            using (var store = OpenStore(OpenFlags.ReadWrite))
+            {
+                store.Remove(Certificate);
+            }
+
+            using var key = CngKey.Open(_keyName, CngProvider.MicrosoftSoftwareKeyStorageProvider);
+            key.Delete();
+            Certificate.Dispose();
+        }
+
+        private static X509Store OpenStore(OpenFlags flags)
+        {
+            var store = new X509Store(StoreName.My, StoreLocation.CurrentUser);
+            store.Open(flags);
+            return store;
+        }
     }
 }
