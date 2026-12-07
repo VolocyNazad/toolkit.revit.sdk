@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -128,6 +129,26 @@ public sealed class SignAddinAssemblyTests
         }
     }
 
+    [Fact]
+    public void Module_DropsTheModulePathThatPowerShell7PassesToWindowsPowerShell()
+    {
+        var modulePath = SdkPaths.File(Path.Combine("CodeSigning", "CodeSigningCertificate.psm1"));
+
+        var output = RunPowerShell(
+            "$env:PSModulePath = 'C:\\Program Files\\PowerShell\\7\\Modules'; "
+            + $"Import-Module '{modulePath}' -Force; "
+            + "[bool]($env:PSModulePath -like ('*' + $PSHOME + '*')); "
+            + "[bool]($env:PSModulePath -like ('*PowerShell\\7\\Modules*')); "
+            + "try { (Get-PSDrive Cert).Name } catch { 'no-cert-drive' }; "
+            + "try { (Get-Command Set-AuthenticodeSignature).Name } catch { 'no-signing-cmd' }");
+        var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        Assert.Equal("True", lines[0]);
+        Assert.Equal("False", lines[1]);
+        Assert.Equal("Cert", lines[2]);
+        Assert.Equal("Set-AuthenticodeSignature", lines[3]);
+    }
+
     private static (bool Success, List<string> Errors, List<string> Warnings) RunSignTarget(
         string targetPath,
         bool enabled,
@@ -190,6 +211,36 @@ public sealed class SignAddinAssemblyTests
         var targetPath = TempPath("signing");
         File.Copy(typeof(SignAddinAssemblyTests).Assembly.Location, targetPath);
         return targetPath;
+    }
+
+    private static string RunPowerShell(string command)
+    {
+        var startInfo = new ProcessStartInfo(
+            "powershell.exe",
+            $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"{command}\"")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("powershell.exe could not be started.");
+
+        var output = process.StandardOutput.ReadToEnd();
+        var error = process.StandardError.ReadToEnd();
+
+        if (!process.WaitForExit(120_000))
+        {
+            process.Kill(entireProcessTree: true);
+            throw new TimeoutException($"powershell.exe did not finish in time: {command}");
+        }
+
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException($"powershell.exe failed with exit code {process.ExitCode}: {error}");
+
+        return output;
     }
 
     /// <summary>

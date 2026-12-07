@@ -21,6 +21,16 @@ $DevelopmentTrustStoreNames = @('Root', 'TrustedPublisher')
 
 $CodeSigningUsageOid = '1.3.6.1.5.5.7.3.3'
 
+# A Windows PowerShell process started from PowerShell 7 inherits that installation's module path, and
+# then resolves modules to the PowerShell 7 copies, which fail here: the certificate provider, the PKI
+# module and Set-AuthenticodeSignature disappear. Keep only the in-box module directories of this
+# PowerShell, which is all the scripts use, so the right module versions always win.
+$env:PSModulePath = @(
+    (Join-Path $PSHOME 'Modules'),
+    (Join-Path $env:ProgramFiles 'WindowsPowerShell\Modules'),
+    (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Modules')
+) -join ';'
+
 function Open-DevelopmentCertificateStore {
     <#
     .SYNOPSIS

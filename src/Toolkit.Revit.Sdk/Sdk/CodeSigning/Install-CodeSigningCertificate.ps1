@@ -38,6 +38,10 @@ if (-not $Subject) {
 $certificate = Get-DevelopmentCodeSigningCertificate -Subject $Subject -MinimumRemainingDays 30
 
 if (-not $certificate) {
+    if (-not (Get-Command New-SelfSignedCertificate -ErrorAction SilentlyContinue)) {
+        Import-Module 'PKI' -ErrorAction Stop
+    }
+
     $certificate = New-SelfSignedCertificate `
         -Type CodeSigningCert `
         -Subject $Subject `

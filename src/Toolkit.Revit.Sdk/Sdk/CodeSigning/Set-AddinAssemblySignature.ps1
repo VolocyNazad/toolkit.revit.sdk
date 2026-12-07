@@ -36,6 +36,12 @@ $ErrorActionPreference = 'Stop'
 
 Import-Module (Join-Path $PSScriptRoot 'CodeSigningCertificate.psm1') -Force
 
+# The signing cmdlet lives in the Security module. Ask for it explicitly, so a module path that hides
+# the module cannot turn a missing certificate into a failed build.
+if (-not (Get-Command Set-AuthenticodeSignature -ErrorAction SilentlyContinue)) {
+    Import-Module 'Microsoft.PowerShell.Security' -ErrorAction Stop
+}
+
 if (-not $Subject) {
     $Subject = $DevelopmentCodeSigningSubject
 }
