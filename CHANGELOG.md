@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Update the build and test toolchain to .NET SDK 11, Microsoft.Build 18.13.1, PolySharp 1.17.1 and xUnit v3 4.0.4, pinning System.Text.Json 11.0.1 to avoid vulnerable transitive dependencies.
+
+### Fixed
+
+- Remove leftover unmerged dependency assemblies and symbols from the output directory after repacking, so the build output keeps only the merged add-in assembly and the files listed in `RepackBinariesExcludes`.
+- Repack the add-in from the fresh unmerged compilation output and pass ILRepack arguments through a response file, so incremental builds and large dependency graphs repack reliably.
+
 ## [1.3.0] - 2026-12-07
 
 ### Changed
