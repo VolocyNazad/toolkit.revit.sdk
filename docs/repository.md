@@ -41,7 +41,7 @@ against (`<Project Sdk="VolocyNazad.Revit.Sdk/...">`).
 - MinVer (git-tag-based versioning)
 - PolySharp (C# language polyfills)
 - Package versions use central package management (`Directory.Packages.props`, `ManagePackageVersionsCentrally=true`); test-only versions live in `tests/Directory.Packages.props`, which imports the root file.
-- xUnit v3 through Microsoft.Testing.Platform (unit tests in `tests/Toolkit.Revit.Sdk.Tests`, targeting `net10.0` only), in two styles:
+- xUnit v3 through Microsoft.Testing.Platform (unit tests in `tests/Toolkit.Revit.Sdk.Tests`, targeting `net11.0` only), in two styles:
   - task logic (`GenerateAddinManifest`) is tested by instantiating the task directly with
     `Microsoft.Build.Utilities.TaskItem` inputs and asserting on the generated `.addin` XML
   - `.props`/`.targets` logic (version parsing, `DefineConstants`, `RemoveRevitAPICopyLocal`,
@@ -65,7 +65,7 @@ against (`<Project Sdk="VolocyNazad.Revit.Sdk/...">`).
 
 The root solution exposes the documentation files under a `docs` solution folder in Visual Studio, preserving their subfolder structure. When adding documentation files, also add them as solution items; solution folders do not automatically include new files.
 
-The root `global.json` selects stable .NET SDK 10.0 (minimum `10.0.103`, `rollForward: latestFeature`). CI and publishing install the SDK from this file. Additional SDK installations may provide older test runtimes. See the [SDK selection policy](policies/build.md#sdk-selection).
+The root `global.json` selects stable .NET SDK 11.0 (minimum `11.0.101`, `rollForward: latestFeature`). CI and publishing install the SDK from this file. Additional SDK installations may provide older test runtimes. See the [SDK selection policy](policies/build.md#sdk-selection).
 
 ## Solution items
 
