@@ -12,6 +12,15 @@
 		<Error Condition="'@(_ILRepackVersion)' == ''"
                Text="ILRepack is required but not installed. Ensure that ILRepack PackageReference added in your project. If repacking is not needed, disable the IsRepackable property."/>
 
+		<PropertyGroup>
+			<RepackBinariesExcludes Condition="'$(RepackBinariesExcludes)' == ''">$(AssemblyName).dll</RepackBinariesExcludes>
+			<RepackBinariesExcludes Condition="'$(RepackBinariesExcludes)' != '' and !$(RepackBinariesExcludes.Contains('$(AssemblyName).dll'))">$(RepackBinariesExcludes);$(AssemblyName).dll</RepackBinariesExcludes>
+		</PropertyGroup>
+
+		<Copy SourceFiles="@(IntermediateAssembly)"
+		      DestinationFiles="$(TargetPath)"
+		      Condition="'@(IntermediateAssembly)' != ''" />
+
 		<ItemGroup>
 			<_ILRepackInputNamesExcludes Include="$(RepackBinariesExcludes.Split(';'))"/>
 			<_ILRepackInputAssembliesExcludes Include="$(OutputPath)%(_ILRepackInputNamesExcludes.Identity)"/>
@@ -20,31 +29,46 @@
 		<ItemGroup>
 			<_ILRepackInputAssemblies Include="$(OutputPath)$(AssemblyName).dll"/>
 			<_ILRepackInputAssemblies Include="$(OutputPath)*.dll"
-                                     Exclude="@(_ILRepackInputAssembliesExcludes)"/>
+                                     Exclude="@(_ILRepackInputAssembliesExcludes);$(OutputPath)$(AssemblyName).dll"/>
 		</ItemGroup>
 
 		<PropertyGroup>
 			<_ILRepackOutputName>$(AssemblyName)</_ILRepackOutputName>
-			<_ILRepackOutput>/out:&quot;$(OutputPath)$(_ILRepackOutputName).dll&quot;</_ILRepackOutput>
-			<_ILRepackInput>@(_ILRepackInputAssemblies -> '&quot;%(FullPath)&quot;', ' ')</_ILRepackInput>
 			<_ILRepackPath>&quot;$(NuGetPackageRoot)\ilrepack\%(_ILRepackVersion.Version)\tools\ILRepack.exe&quot;</_ILRepackPath>
-			<_ILRepackLib>@(ReferencePath->'%(RelativeDir)'->Distinct()->'/lib:&quot;%(identity) &quot;', ' ')</_ILRepackLib>
+			<_ILRepackResponseFile>$(IntermediateOutputPath)ILRepack.rsp</_ILRepackResponseFile>
 		</PropertyGroup>
+
+		<ItemGroup>
+			<_ILRepackArguments Include="/out:$(OutputPath)$(_ILRepackOutputName).dll"/>
+			<_ILRepackArguments Include="@(ReferencePath->'%(RelativeDir)'->Distinct()->'/lib:%(identity)')"/>
+			<_ILRepackArguments Include="@(_ILRepackInputAssemblies -> '%(FullPath)')"/>
+		</ItemGroup>
+
+		<WriteLinesToFile
+			File="$(_ILRepackResponseFile)"
+			Lines="@(_ILRepackArguments)"
+			Overwrite="true"
+			WriteOnlyWhenDifferent="true"/>
 
 		<Message Text="Repacking $(MSBuildProjectDirectory)\$(OutputPath)$(AssemblyName).dll" Importance="high"/>
 
-		<Exec Command="$(_ILRepackPath) /union /illink /parallel $(_ILRepackOutput) $(_ILRepackLib) $(_ILRepackInput)"
+		<Exec Command="$(_ILRepackPath) /union /illink /parallel &quot;@$(_ILRepackResponseFile)&quot;"
               Condition="$(Configuration.Contains('Debug'))"/>
 
-		<Exec Command="$(_ILRepackPath) /union /illink /parallel /noRepackRes $(_ILRepackOutput) $(_ILRepackLib) $(_ILRepackInput)"
+		<Exec Command="$(_ILRepackPath) /union /illink /parallel /noRepackRes &quot;@$(_ILRepackResponseFile)&quot;"
               StandardOutputImportance="Low"
               Condition="$(Configuration.Contains('Release'))"/>
 
 		<ItemGroup>
-			<_RepackedFiles Include="@(_ILRepackInputAssemblies -> '%(RootDir)%(Directory)%(Filename).dll')" Condition="%(Filename) != $(_ILRepackOutputName)"/>
-			<_RepackedFiles Include="@(_ILRepackInputAssemblies -> '%(RootDir)%(Directory)%(Filename).pdb')" Condition="%(Filename) != $(_ILRepackOutputName)"/>
+			<_RepackExcludedName Include="$(RepackBinariesExcludes.Split(';'))" />
+			<_RepackExcludedFile Include="$(OutputPath)%(_RepackExcludedName.Identity)" />
+			<_RepackExcludedSymbol Include="$(OutputPath)%(_RepackExcludedName.Filename).pdb" />
+			<_RepackMainFile Include="$(OutputPath)$(AssemblyName).dll;$(OutputPath)$(AssemblyName).pdb" />
+			<_RepackLeftoverFile Include="$(OutputPath)*.dll;$(OutputPath)*.pdb" />
+			<_RepackLeftoverFile Remove="@(_RepackExcludedFile)" />
+			<_RepackLeftoverFile Remove="@(_RepackExcludedSymbol)" />
+			<_RepackLeftoverFile Remove="@(_RepackMainFile)" />
 		</ItemGroup>
-
-		<Delete Files="@(_RepackedFiles)"/>
+		<Delete Files="@(_RepackLeftoverFile)" />
 	</Target>
 </Project>

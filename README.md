@@ -95,6 +95,9 @@ To merge libraries into the plugin assembly, add the ILRepack package and enable
 </ItemGroup>
 ```
 
+After merging, the SDK removes unmerged dependency assemblies and symbols from the output directory,
+keeping the merged add-in assembly and files listed in `RepackBinariesExcludes`.
+
 ## Code signing for local builds
 
 Revit asks for permission to load an unsigned add-in on every start. A signed add-in whose certificate is trusted skips that prompt.
