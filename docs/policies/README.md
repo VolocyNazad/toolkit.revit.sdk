@@ -1,21 +1,21 @@
 # Repository policies
 
-Read the policy for your area before changing it; the [development policy](development.md) is the
+Read the policy for your area before you change it. The [development policy](development.md) is the
 entry point and links the rest.
 
-Facts about the repository belong in the [repository guide](../repository.md), what the package
-offers in [README.md](../../README.md), and the pending changelog entries in `changelog.d/`.
+Facts about the repository belong in the [repository guide](../repository.md), what the package offers
+in [README.md](../../README.md), and the pending changelog entries in `changelog.d/`.
 
 ## Conventions
 
-- Policies are written in English.
-- Every policy starts with the sentence "Paths mentioned in this policy are relative to the
-  repository root unless a Markdown link specifies otherwise.".
-- Every policy has a `Read when:` line after the paths sentence.
-- Policy links are relative Markdown links; an anchor must point at an existing heading, checked by
-  `scripts/Validate-Repository.ps1`.
-- A policy ends by pointing to the [development policy](development.md).
-- A policy owns exactly one subject. Rules owned by another policy are linked, not repeated.
+- Write policies in English.
+- Start every policy with the sentence "Paths mentioned in this policy are relative to the repository
+  root unless a Markdown link specifies otherwise.".
+- Put a `Read when:` line after the paths sentence.
+- Link with relative Markdown links; an anchor must point at an existing heading.
+  `scripts/Validate-Repository.ps1` checks both.
+- End a policy by pointing to the [development policy](development.md).
+- Give a policy exactly one subject. Link rules owned by another policy; do not repeat them.
 
 ## Policy index
 
@@ -37,10 +37,10 @@ offers in [README.md](../../README.md), and the pending changelog entries in `ch
 
 1. Add or edit the file in `docs/policies/`. Keep one subject per policy.
 2. Add the row to the [policy index](#policy-index) above.
-3. Add the file to the `/docs/policies/` solution folder in `Toolkit.Revit.Sdk.slnx`, or the
-   validator fails.
-4. Link the policy from [development policy](development.md), [CONTRIBUTING.md](../../CONTRIBUTING.md)
-   or the area guide; keep no second copy of the full list.
+3. Add the file to the `/docs/policies/` solution folder in `Toolkit.Revit.Sdk.slnx`, or the validator
+   fails.
+4. Link the policy from the [development policy](development.md), [CONTRIBUTING.md](../../CONTRIBUTING.md)
+   or the area guide, and keep no second copy of the full list.
 5. Run `./scripts/Validate-Repository.ps1`.
 
 When an automated check replaces a policy rule, say so in the "Enforced by" column. Fix a policy that

@@ -2,24 +2,24 @@
 
 Paths mentioned in this policy are relative to the repository root unless a Markdown link specifies otherwise.
 
-Read when: you start a change; it owns the stack priority, the asking rule and the code basics.
+Read when: you start a change. It owns the stack priority, the asking rule and the code basics.
 
-The [policy index](README.md) lists every policy with the area it covers and what enforces it. This
-policy is the entry point: it states the rules that apply to any change and routes the rest.
+The [policy index](README.md) lists every policy, what it covers and what enforces it. This policy is
+the entry point: it holds the rules that apply to any change and routes the rest.
 
-The stack documented in the [repository guide](../repository.md) is the default and takes priority
-over whatever an agent or a contributor might otherwise reach for. Prefer what is already in use
-over introducing an alternative. If a deviation seems necessary, say so explicitly to the user and
-get confirmation before adding it.
+Prefer the stack in the [repository guide](../repository.md) over anything else. It is the default and
+wins over what an agent or a contributor might reach for instead. Use what the repository already uses
+before you add an alternative. If you think a deviation is necessary, say so to the user and get
+confirmation before you add it.
 
-If a change affects the folder structure or the technology stack (a new or removed project, a new
+When a change affects the folder structure or the technology stack (a new or removed project, a new
 dependency, a version bump worth recording, a new convention), update the relevant policy and the
-[repository guide](../repository.md) in the same change, never as a later follow-up.
+[repository guide](../repository.md) in the same change, never later.
 
-Before changing existing tests or writing new ones, ask the user first: confirm what should be
-covered and how, or that the change is trivial enough not to need it.
+Before you change existing tests or write new ones, ask the user first: what should be covered and
+how, or whether the change is small enough to skip a test.
 
-Do not `git push` — commit locally and leave the push to the user unless they explicitly ask.
+Do not `git push`. Commit locally and leave the push to the user unless they ask for it.
 
 ## Where the rules live
 
@@ -38,15 +38,15 @@ Do not `git push` — commit locally and leave the push to the user unless they 
 
 ## Code basics
 
-Do not invent abbreviations in identifiers, file names or documentation. Use complete words such as
-`Configuration`, `Manifest` and `TargetFramework`; established terms such as `API`, `XML`, `Guid`,
-`Id` and `Uri` remain valid.
+Do not invent abbreviations in identifiers, file names or documentation. Write complete words such as
+`Configuration`, `Manifest` and `TargetFramework`. Established terms such as `API`, `XML`, `Guid`, `Id`
+and `Uri` are fine.
 
-Use `global using` only when most files in that project need the namespace. Keep specialized
-namespaces local, and do not repeat namespaces already supplied by `ImplicitUsings`. Apply this rule
-to new and touched code; clean up existing files only within the task scope.
+Use `global using` only when most files in that project need the namespace. Keep specialized namespaces
+local, and do not repeat a namespace that `ImplicitUsings` already supplies. Apply this rule to new and
+touched code; clean up existing files only within the task scope.
 
-The SDK is consumed as an MSBuild package, so its property, item and target names are public API.
+Consumers use the SDK as an MSBuild package, so its property, item and target names are public API.
 Renaming one is a consumer-visible change: update the documentation in the same change and follow the
 [release policy](releases.md).
 
