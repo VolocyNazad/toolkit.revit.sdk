@@ -1,1 +1,0 @@
-Remove leftover unmerged dependency assemblies and symbols from the output directory after repacking, so the build output keeps only the merged add-in assembly and the files listed in `RepackBinariesExcludes`.
