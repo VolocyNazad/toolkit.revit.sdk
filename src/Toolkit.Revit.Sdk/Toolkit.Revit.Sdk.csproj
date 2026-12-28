@@ -55,6 +55,8 @@
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
 		<PackageReference Include="Microsoft.Build.Utilities.Core" ExcludeAssets="Runtime" />
+		<!-- Overrides the vulnerable System.Text.Json 10.0.14 that Microsoft.Build.Utilities.Core brings for net48. -->
+		<PackageReference Include="System.Text.Json" ExcludeAssets="Runtime" PrivateAssets="all" />
 	</ItemGroup>
 
 </Project>
