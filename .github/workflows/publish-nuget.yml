@@ -31,7 +31,7 @@ jobs:
       shell: pwsh
       run: ./scripts/Verify-Release.ps1 -FromHeadTag -AncestorOf main -TagPrefix v
     - name: Setup .NET Core
-      uses: actions/setup-dotnet@v5.4.0
+      uses: actions/setup-dotnet@v6.1.0
       with:
         global-json-file: global.json
         cache: true
