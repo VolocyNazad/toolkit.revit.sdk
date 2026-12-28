@@ -12,7 +12,7 @@ facts belong to the [repository guide](../repository.md).
 
 - Take the .NET SDK from the repository-root `global.json`; it is the only source of the SDK for local
   builds, CI and publishing.
-- Keep `global.json` on a stable SDK `10.0.103` or later in the `10.0` major/minor line, with
+- Keep `global.json` on a stable SDK `11.0.101` or later in the `11.0` major/minor line, with
   `rollForward: latestFeature` and `allowPrerelease: false`. Do not move to another major/minor line
   without changing this policy and `global.json` in the same change.
 - Read the SDK in every GitHub Actions setup step with `global-json-file: global.json` after checkout.
@@ -26,7 +26,7 @@ facts belong to the [repository guide](../repository.md).
   `Sdk/*.props` and `Sdk/*.targets` files that a consuming project imports. It targets `net48` and
   `net10.0` and references `Microsoft.Build.Utilities.Core` for the task API; the build does not depend
   on the Revit API.
-- `tests/Toolkit.Revit.Sdk.Tests` is the headless test project. It targets `net10.0` and is not a
+- `tests/Toolkit.Revit.Sdk.Tests` is the headless test project. It targets `net11.0` and is not a
   package. It exercises the task logic directly and the `.props`/`.targets` logic on a temporary
   project.
 - A new project arrives with its solution entry, its tests where the [testing policy](testing.md)

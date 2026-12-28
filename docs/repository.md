@@ -44,7 +44,7 @@ certificate so Revit stops asking for permission to load it.
   `ManagePackageVersionsCentrally=true` keeps them out of the projects. Test-only versions live in
   `tests/Directory.Packages.props`, which imports the root file.
 - xUnit v3 through Microsoft.Testing.Platform. The tests are in `tests/Toolkit.Revit.Sdk.Tests`, target
-  `net10.0`, and come in two styles:
+  `net11.0`, and come in two styles:
   - Task logic (`GenerateAddinManifest`) is tested by creating the task directly with
     `Microsoft.Build.Utilities.TaskItem` inputs and checking the generated `.addin` XML.
   - `.props`/`.targets` logic (version parsing, `DefineConstants`, `RemoveRevitAPICopyLocal`,
@@ -70,7 +70,7 @@ The root solution shows the documentation files under a `docs` solution folder i
 keeps their subfolder structure. Add a new documentation file as a solution item too: a solution folder
 does not pick up files by itself.
 
-The root `global.json` selects stable .NET SDK 10.0 (minimum `10.0.103`, `rollForward: latestFeature`).
+The root `global.json` selects stable .NET SDK 11.0 (minimum `11.0.101`, `rollForward: latestFeature`).
 CI and publishing install the SDK from this file. Other SDK installations on the machine may provide
 older test runtimes. See the [SDK selection policy](policies/build.md#sdk-selection).
 
