@@ -5,7 +5,7 @@ Paths mentioned in this policy are relative to the repository root unless a Mark
 Read when: writing, moving or restructuring contributor documentation or XML documentation.
 
 Every document has one genre and one subject, so each fact has one home and the rest of the repository
-links to it instead of restating it.
+links to it instead of repeating it.
 
 ## Documents and genres
 
@@ -27,15 +27,15 @@ policy rule.
   to it.
 - Do not copy a section into a second document; keep the full text in the owning document and link to
   it.
-- When a section is renamed, moved or split, update every document that references it in the same
+- When you rename, move or split a section, update every document that references it in the same
   change. Never leave a link pointing at a heading that no longer exists.
 - A summary in a guide links to the owning document and does not become a second rule.
 
 ## Updating documentation in the same change
 
-- A change that affects the folder structure, the technology stack, a dependency, a recorded version,
-  a supported Revit year or a new convention updates the relevant policy and the
-  [repository guide](../repository.md) in the same change, never as a later follow-up.
+- A change that affects the folder structure, the technology stack, a dependency, a recorded version, a
+  supported Revit year or a new convention updates the relevant policy and the
+  [repository guide](../repository.md) in the same change, never later.
 - A change that alters the package behaviour, an MSBuild property, an item or a target updates
   [README.md](../../README.md) in the same change.
 - A change that adds or removes a public API updates its XML documentation in the same change.
@@ -48,22 +48,22 @@ policy rule.
 
 - XML documentation is mandatory for public APIs in `src/`; test projects are exempt.
 - Documentation explains the observable contract rather than restating the identifier.
-- Use `<remarks>` for behaviour that is not evident from the signature: implicit fallback, inferred
-  defaults, side effects, ordering, caching, thread requirements, file-system ownership and
-  intentionally ignored failures.
+- Use `<remarks>` for behaviour that the signature does not show: implicit fallback, inferred defaults,
+  side effects, ordering, caching, thread requirements, file-system ownership and intentionally ignored
+  failures.
 - Keep the note next to the affected API or configuration setting, not in a distant guide.
-- If a type is public only accidentally and has no external or cross-project consumer, reduce its
+- If a type is public only by accident and has no external or cross-project consumer, reduce its
   visibility instead of documenting it as an API.
 - Run the strict audit with
   `dotnet build Toolkit.Revit.Sdk.slnx --configuration Release -p:Platform=x64 -p:EnforcePublicApiDocumentation=true`.
-  The switch promotes `CS1591` to an error, and `.github/workflows/build-and-test.yml` runs it on
-  every pull request and push.
+  The switch promotes `CS1591` to an error, and `.github/workflows/build-and-test.yml` runs it on every
+  pull request and push.
 
 ## Documentation language
 
 - Policies and guides are written in English.
-- The package README is written in English; it is shipped inside the package and is the consumer's
-  first contact with the SDK.
+- The package README is written in English; it ships inside the package and is the consumer's first
+  contact with the SDK.
 - Identifiers follow the naming rules of the [development policy](development.md).
 
 ## Links and anchors
@@ -80,8 +80,8 @@ policy rule.
 ## Adding a policy document
 
 A new policy follows the procedure in the [policy index](README.md#adding-or-changing-a-policy): one
-file per subject in `docs/policies/`, a row in the index, a solution item and a link from the place
-that needs the rule. Write it like the other policies — the paths sentence, the rules, and the closing
-pointer to the [development policy](development.md) — and run `./scripts/Validate-Repository.ps1`.
+file per subject in `docs/policies/`, a row in the index, a solution item and a link from the place that
+needs the rule. Write it like the other policies (the paths sentence, the rules, and the closing pointer
+to the [development policy](development.md)) and run `./scripts/Validate-Repository.ps1`.
 
 The rest of the contributor workflow is defined by the [development policy](development.md).
